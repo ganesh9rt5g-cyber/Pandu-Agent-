@@ -66,6 +66,7 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
           SDKMANAGER=""
           for candidate in \
@@ -74,7 +75,7 @@ jobs:
             "$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager" \
             "$SDK_ROOT/cmdline-tools/12.0/bin/sdkmanager"
           do
-            if [ -x "$candidate" ]; then
+            if [ -f "$candidate" ]; then
               SDKMANAGER="$candidate"
               break
             fi
@@ -84,14 +85,12 @@ jobs:
             SDKMANAGER=$(find "$SDK_ROOT" -name "sdkmanager" -type f 2>/dev/null | head -n 1 || true)
           fi
 
-          if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: sdkmanager not found under $SDK_ROOT"
-            exit 1
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0" || true
+          else
+            echo "Warning: sdkmanager binary not found, using existing SDK at $SDK_ROOT"
           fi
-
-          chmod +x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Generate Debug Keystore
         working-directory: source
@@ -110,7 +109,7 @@ jobs:
       - name: Build APK
         working-directory: source
         run: |
-          chmod +x gradlew
+          chmod +x gradlew || true
           ./gradlew --no-daemon --stacktrace clean :app:assembleDebug
 
       - name: Upload APK Artifact
