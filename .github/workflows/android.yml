@@ -25,20 +25,22 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Check Project ZIP
+      - name: Check ZIP File
         run: |
-          if [ ! -f pandu-mobile.zip ]; then
-            echo "ERROR: pandu-mobile.zip not found!"
+          if [ ! -f "Ai agent.zip" ]; then
+            echo "ERROR: Ai agent.zip not found!"
+            ls -la
             exit 1
           fi
 
       - name: Extract Android Project
         run: |
           mkdir -p source
-          unzip -q pandu-mobile.zip -d source
+          unzip -q "Ai agent.zip" -d source
 
           if [ ! -f source/gradlew ]; then
-            echo "ERROR: gradlew not found in ZIP!"
+            echo "ERROR: gradlew not found at source root!"
+            find source -maxdepth 4 -name gradlew
             exit 1
           fi
 
@@ -82,4 +84,3 @@ jobs:
           path: source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
-          
