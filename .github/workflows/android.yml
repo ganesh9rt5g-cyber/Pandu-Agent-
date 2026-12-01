@@ -1,0 +1,85 @@
+
+name: Build Pandu Mobile APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pandu-android-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Installable APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check Project ZIP
+        run: |
+          if [ ! -f pandu-mobile.zip ]; then
+            echo "ERROR: pandu-mobile.zip not found!"
+            exit 1
+          fi
+
+      - name: Extract Android Project
+        run: |
+          mkdir -p source
+          unzip -q pandu-mobile.zip -d source
+
+          if [ ! -f source/gradlew ]; then
+            echo "ERROR: gradlew not found in ZIP!"
+            exit 1
+          fi
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-36-ext1" "platform-tools"
+
+      - name: Generate Debug Keystore
+        working-directory: source
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build APK
+        working-directory: source
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace clean :app:assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pandu-Mobile-APK
+          path: source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+          
